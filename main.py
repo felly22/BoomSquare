@@ -24,7 +24,7 @@ def buat_tiga_balok():
     return [Block() for _ in range(3)]
 
 
-board = Board(JUMLAH, UKURAN_KOTAK)
+board = Board(JUMLAH, UKURAN_KOTAK, [(2, 3), (2, 4), (5, 1), (6, 6)])
 skor = 0
 balok = buat_tiga_balok()
 terpilih = 0
