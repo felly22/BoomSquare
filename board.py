@@ -12,7 +12,7 @@ class Board:
         self.ukuran_kotak = ukuran_kotak
         if rintangan_awal is None:
             rintangan_awal = []
-        self.rintangan_awal = rintangan_awal      # posisi rintangan saat level dimulai
+        self.rintangan_awal = rintangan_awal
         self.reset()
 
     def reset(self):
@@ -20,13 +20,11 @@ class Board:
         self.tambah_rintangan(self.rintangan_awal)
 
     def tambah_rintangan(self, daftar_posisi):
-        # daftar_posisi berisi pasangan (baris, kolom), contoh [(2, 3), (5, 1)]
         for r, c in daftar_posisi:
             if self.grid[r][c] == KOSONG:
                 self.grid[r][c] = RINTANGAN
 
     def tambah_rintangan_acak(self, jumlah_rintangan):
-        # untuk skill boss: taruh rintangan di kotak kosong yang dipilih acak
         kosong = []
         for r in range(self.jumlah):
             for c in range(self.jumlah):
@@ -36,7 +34,6 @@ class Board:
         self.tambah_rintangan(kosong[:jumlah_rintangan])
 
     def jumlah_rintangan(self):
-        # untuk misi "hancurkan semua rintangan"
         total = 0
         for baris in self.grid:
             for kotak in baris:
@@ -60,7 +57,21 @@ class Board:
     def taruh(self, block, r, c):
         for dr, dc in block.bentuk:
             self.grid[r + dr][c + dc] = ISI
-        return self.hapus_garis()
+        garis = self.hapus_garis()
+        if block.bom:                            # kalau balok ini bom, ledakkan
+            self.ledakan(r, c)
+        return garis
+
+    def ledakan(self, r, c):
+        # kosongkan area 3x3 di sekitar (r, c). Hasil: jumlah kotak yang hancur
+        hancur = 0
+        for rr in range(r - 1, r + 2):
+            for cc in range(c - 1, c + 2):
+                if 0 <= rr < self.jumlah and 0 <= cc < self.jumlah:
+                    if self.grid[rr][cc] != KOSONG:
+                        hancur += 1
+                        self.grid[rr][cc] = KOSONG
+        return hancur
 
     def hapus_garis(self):
         baris_penuh = []
@@ -109,7 +120,7 @@ class Board:
                     warna = warna_kosong
                 kotak = (x + 2, y + 2, self.ukuran_kotak - 4, self.ukuran_kotak - 4)
                 pygame.draw.rect(layar, warna, kotak)
-                if nilai == RINTANGAN:                    # tanda silang supaya beda dari balok
+                if nilai == RINTANGAN:
                     pygame.draw.line(layar, (60, 45, 55), (x + 14, y + 14),
                                      (x + self.ukuran_kotak - 14, y + self.ukuran_kotak - 14), 4)
                     pygame.draw.line(layar, (60, 45, 55), (x + self.ukuran_kotak - 14, y + 14),
@@ -127,3 +138,14 @@ class Board:
                 px = cc * self.ukuran_kotak + 2
                 py = rr * self.ukuran_kotak + 2
                 pygame.draw.rect(layar, warna, (px, py, self.ukuran_kotak - 4, self.ukuran_kotak - 4))
+
+        # kalau bom, tampilkan kotak oranye = area ledakan 3x3
+        if block.bom and 0 <= r < self.jumlah and 0 <= c < self.jumlah:
+            kiri = max(c - 1, 0)
+            kanan = min(c + 1, self.jumlah - 1)
+            atas = max(r - 1, 0)
+            bawah = min(r + 1, self.jumlah - 1)
+            lebar = (kanan - kiri + 1) * self.ukuran_kotak
+            tinggi = (bawah - atas + 1) * self.ukuran_kotak
+            pygame.draw.rect(layar, (255, 170, 0),
+                             (kiri * self.ukuran_kotak, atas * self.ukuran_kotak, lebar, tinggi), 3)
