@@ -24,7 +24,7 @@ def buat_tiga_balok():
     return [Block() for _ in range(3)]
 
 
-board = Board(JUMLAH, UKURAN_KOTAK, [(2, 3), (2, 4), (5, 1), (6, 6)])
+board = Board(JUMLAH, UKURAN_KOTAK, [(2, 3), (2, 4), (5, 1), (6, 6)], 3)
 skor = 0
 balok = buat_tiga_balok()
 terpilih = 0
@@ -97,7 +97,7 @@ while jalan:
             pygame.draw.rect(layar, WARNA_TEKS,
                              (i * LEBAR_SLOT + 5, LEBAR_PAPAN + 5, LEBAR_SLOT - 10, 100), 3)
 
-    teks = font.render("Skor: " + str(skor), True, WARNA_TEKS)
+        teks = font.render("Skor: " + str(skor) + "   Permata: " + str(board.permata_terkumpul), True, WARNA_TEKS)
     layar.blit(teks, (20, LEBAR_PAPAN + 112))
 
     if game_over:
