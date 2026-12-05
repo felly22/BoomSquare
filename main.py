@@ -28,6 +28,7 @@ board = Board(JUMLAH, UKURAN_KOTAK, [(2, 3), (2, 4), (5, 1), (6, 6)], 3)
 skor = 0
 balok = buat_tiga_balok()
 terpilih = 0
+menyeret = False             # True selama balok sedang diseret
 game_over = False
 
 jalan = True
@@ -42,17 +43,23 @@ while jalan:
                 skor = 0
                 balok = buat_tiga_balok()
                 terpilih = 0
+                menyeret = False
                 game_over = False
 
-        if event.type == pygame.MOUSEBUTTONDOWN and not game_over:
+        # ---- mouse DITEKAN: mulai menyeret balok dari area bawah ----
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not game_over:
             mx, my = event.pos
-
-            if my >= LEBAR_PAPAN:                          # klik di area balok
+            if my >= LEBAR_PAPAN:
                 slot = mx // LEBAR_SLOT
                 if balok[slot] is not None:
                     terpilih = slot
+                    menyeret = True
 
-            else:                                          # klik di papan
+        # ---- mouse DILEPAS: coba pasang balok di papan ----
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and menyeret:
+            menyeret = False
+            mx, my = event.pos
+            if my < LEBAR_PAPAN:
                 baris, kolom = board.kotak_dari_posisi(mx, my)
                 block_dipilih = balok[terpilih]
                 if block_dipilih is not None and board.bisa_ditaruh(block_dipilih, baris, kolom):
@@ -82,22 +89,28 @@ while jalan:
     layar.fill(WARNA_BG)
     board.gambar(layar, WARNA_KOSONG, WARNA_ISI)
 
-    # pratinjau bayangan
     mx, my = pygame.mouse.get_pos()
     block_pilihan = balok[terpilih]
-    if my < LEBAR_PAPAN and block_pilihan is not None and not game_over:
+
+    # bayangan di papan, hanya saat sedang menyeret
+    if menyeret and block_pilihan is not None and my < LEBAR_PAPAN:
         baris, kolom = board.kotak_dari_posisi(mx, my)
         board.gambar_bayangan(layar, block_pilihan, baris, kolom)
 
-    # 3 balok di area bawah
+    # 3 balok di area bawah (balok yang sedang diseret disembunyikan dari sini)
     for i in range(3):
-        if balok[i] is not None:
+        if balok[i] is not None and not (menyeret and i == terpilih):
             balok[i].gambar(layar, i * LEBAR_SLOT + 25, LEBAR_PAPAN + 15, 30, WARNA_ISI)
         if i == terpilih:
             pygame.draw.rect(layar, WARNA_TEKS,
                              (i * LEBAR_SLOT + 5, LEBAR_PAPAN + 5, LEBAR_SLOT - 10, 100), 3)
 
-        teks = font.render("Skor: " + str(skor) + "   Permata: " + str(board.permata_terkumpul), True, WARNA_TEKS)
+    # balok yang sedang diseret, mengikuti mouse
+    if menyeret and block_pilihan is not None:
+        block_pilihan.gambar(layar, mx - UKURAN_KOTAK // 2, my - UKURAN_KOTAK // 2,
+                             UKURAN_KOTAK, WARNA_ISI)
+
+    teks = font.render("Skor: " + str(skor) + "   Permata: " + str(board.permata_terkumpul), True, WARNA_TEKS)
     layar.blit(teks, (20, LEBAR_PAPAN + 112))
 
     if game_over:
