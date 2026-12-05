@@ -1,7 +1,9 @@
+import random
 import pygame
 from board import Board
 from block import Block
 from boss import Boss
+from minigame_matematika import MiniGameMatematika
 
 pygame.init()
 
@@ -11,13 +13,14 @@ UKURAN_KOTAK = 60
 JUMLAH = 8
 LEBAR_PAPAN = UKURAN_KOTAK * JUMLAH
 TINGGI_AREA_BALOK = 195
+TINGGI_LAYAR = LEBAR_PAPAN + TINGGI_AREA_BALOK
 LEBAR_SLOT = LEBAR_PAPAN // 3
 WARNA_BG = (255, 240, 245)
 WARNA_KOSONG = (255, 214, 224)
 WARNA_ISI = (255, 105, 150)
 WARNA_TEKS = (120, 40, 70)
 
-layar = pygame.display.set_mode((LEBAR_PAPAN, LEBAR_PAPAN + TINGGI_AREA_BALOK))
+layar = pygame.display.set_mode((LEBAR_PAPAN, TINGGI_LAYAR))
 pygame.display.set_caption("BlockPop")
 font = pygame.font.SysFont("arial", 28)
 font_besar = pygame.font.SysFont("arial", 56)
@@ -39,14 +42,22 @@ terpilih = 0
 menyeret = False
 game_over = False
 menang = False
-pesan = ""                   # pesan skill boss yang tampil sebentar
-pesan_sampai = 0             # waktu (milidetik) pesan harus hilang
+pesan = ""
+pesan_sampai = 0
+buta_sisa = 0
+sisi_buta = "kiri"
+minigame = None              # berisi object mini game saat sedang dimainkan
 
 jalan = True
 while jalan:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             jalan = False
+
+        # selama mini game, semua kejadian dikirim ke mini game
+        if minigame is not None:
+            minigame.handle_event(event)
+            continue
 
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_r and (game_over or menang):
@@ -60,8 +71,8 @@ while jalan:
                 game_over = False
                 menang = False
                 pesan = ""
+                buta_sisa = 0
 
-        # mouse ditekan: mulai menyeret balok dari area bawah
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not game_over and not menang:
             mx, my = event.pos
             if my >= LEBAR_PAPAN and my < LEBAR_PAPAN + 110:
@@ -70,7 +81,6 @@ while jalan:
                     terpilih = slot
                     menyeret = True
 
-        # mouse dilepas: coba pasang balok
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and menyeret:
             menyeret = False
             mx, my = event.pos
@@ -81,22 +91,27 @@ while jalan:
                     garis = board.taruh(block_dipilih, baris, kolom)
                     skor += block_dipilih.jumlah_kotak()
 
+                    if buta_sisa > 0:
+                        buta_sisa -= 1
+
                     if garis > 0:
                         tambah = garis * 100
                         if garis >= 2:
                             tambah = int(tambah * 1.5)
                         skor += tambah
 
-                        # serang boss
                         if boss is not None:
                             skill = boss.serang(garis)
                             if skill == "rintangan":
                                 board.tambah_rintangan_acak(3)
                                 pesan = "Boss: rintangan muncul!"
                             elif skill == "blindness":
-                                pesan = "Boss: blindness! (belum dibuat)"
+                                buta_sisa = 3
+                                sisi_buta = random.choice(["kiri", "kanan", "atas", "bawah"])
+                                pesan = "Boss: papan tertutup 3 langkah!"
                             elif skill == "minigame":
-                                pesan = "Boss: minigame! (belum dibuat)"
+                                tingkat = min(3, 1 + (boss.hp_maks - boss.hp) // 20)
+                                minigame = MiniGameMatematika(LEBAR_PAPAN, TINGGI_LAYAR, 45, 5, tingkat)
                             if skill is not None:
                                 pesan_sampai = pygame.time.get_ticks() + 2000
 
@@ -117,6 +132,25 @@ while jalan:
                     if not menang and not board.ada_langkah(balok):
                         game_over = True
 
+    # ---- sedang mini game ----
+    if minigame is not None:
+        minigame.update()
+        if minigame.selesai:
+            if minigame.berhasil:
+                for i in range(3):                     # hadiah: satu balok jadi bom
+                    if balok[i] is not None:
+                        balok[i] = Block(bom=True)
+                        break
+                pesan = "Mini game berhasil! Dapat balok bom"
+            else:
+                pesan = "Waktu habis! Tidak dapat bom"
+            pesan_sampai = pygame.time.get_ticks() + 2500
+            minigame = None
+        else:
+            minigame.gambar(layar)
+            pygame.display.flip()
+            continue                                   # lewati gambar papan
+
     layar.fill(WARNA_BG)
     board.gambar(layar, WARNA_KOSONG, WARNA_ISI)
 
@@ -126,6 +160,20 @@ while jalan:
     if menyeret and block_pilihan is not None and my < LEBAR_PAPAN:
         baris, kolom = board.kotak_dari_posisi(mx, my)
         board.gambar_bayangan(layar, block_pilihan, baris, kolom)
+
+    if buta_sisa > 0:
+        setengah = LEBAR_PAPAN // 2
+        if sisi_buta == "kiri":
+            area = pygame.Rect(0, 0, setengah, LEBAR_PAPAN)
+        elif sisi_buta == "kanan":
+            area = pygame.Rect(setengah, 0, setengah, LEBAR_PAPAN)
+        elif sisi_buta == "atas":
+            area = pygame.Rect(0, 0, LEBAR_PAPAN, setengah)
+        else:
+            area = pygame.Rect(0, setengah, LEBAR_PAPAN, setengah)
+        pygame.draw.rect(layar, (30, 20, 40), area)
+        tb = font.render("Tertutup: " + str(buta_sisa) + " langkah", True, (200, 180, 220))
+        layar.blit(tb, (area.centerx - tb.get_width() // 2, area.centery - tb.get_height() // 2))
 
     for i in range(3):
         if balok[i] is not None and not (menyeret and i == terpilih):
@@ -141,11 +189,9 @@ while jalan:
     teks = font.render("Skor: " + str(skor) + "   Permata: " + str(board.permata_terkumpul), True, WARNA_TEKS)
     layar.blit(teks, (20, LEBAR_PAPAN + 112))
 
-    # HP bar boss
     if boss is not None:
         boss.gambar(layar, 20, LEBAR_PAPAN + 155, LEBAR_PAPAN - 40, 28)
 
-    # pesan skill boss (tampil 2 detik)
     if pygame.time.get_ticks() < pesan_sampai:
         t = font.render(pesan, True, (255, 255, 255))
         latar = pygame.Rect(LEBAR_PAPAN // 2 - t.get_width() // 2 - 12, 14, t.get_width() + 24, t.get_height() + 12)
@@ -153,7 +199,7 @@ while jalan:
         layar.blit(t, (latar.x + 12, latar.y + 6))
 
     if game_over or menang:
-        gelap = pygame.Surface((LEBAR_PAPAN, LEBAR_PAPAN + TINGGI_AREA_BALOK))
+        gelap = pygame.Surface((LEBAR_PAPAN, TINGGI_LAYAR))
         gelap.set_alpha(170)
         gelap.fill((40, 10, 30))
         layar.blit(gelap, (0, 0))
