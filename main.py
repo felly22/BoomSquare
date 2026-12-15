@@ -14,16 +14,16 @@ Berisi:
 Jalankan langsung: python main.py
 """
 
-import io
-import math
-import os
-import random
-import struct
-import sys
-import tempfile
-import wave
+import io #mengolah data input dan output dalam bentuk aliran data (stream)
+import math #melakukan operasi matematika, seperti akar, pembulatan, dan trigonometri
+import os #berinteraksi dengan sistem operasi, misalnya mengakses file dan folder
+import random #menghasilkan angka atau pilihan secara acak
+import struct #mengolah data biner dengan format tertentu
+import sys #mengakses fungsi dan informasi sistem Python
+import tempfile #membuat file atau folder sementara
+import wave #membaca dan menulis file audio berformat WAV
 
-import data_manager  # pengolahan file: save.json, highscore.txt, soal.csv
+import data_manager  #pengolahan file: save.json, highscore.txt, soal.csv
 
 # Khusus PC (Windows): pisahkan AppUserModelID agar ikon BoomSquare tampil di Taskbar
 if sys.platform.startswith("win"):
@@ -44,9 +44,7 @@ except ImportError:
     sys.exit(1)
 
 
-# ============================================================================
-# 1) KONSTANTA, KONFIGURASI BOSS & TEMA BOOMSQUARE
-# ============================================================================
+#KONSTANTA, KONFIGURASI BOSS & TEMA BOOMSQUARE
 TITLE = "BoomSquare v8: Abyssal Boss Edition"
 FPS = 60
 
@@ -58,11 +56,11 @@ TINGGI_AREA_BALOK = 195
 TINGGI_LAYAR = LEBAR_PAPAN + TINGGI_AREA_BALOK  # 675
 LEBAR_SLOT = LEBAR_PAPAN // 3                   # 160
 
-# Konfigurasi Boss Battle (50 HP, Marah tepat saat HP <= 25)
+#Konfigurasi Boss Battle (50 HP, Marah tepat saat HP <= 25)
 BOSS_MAX_HP = 50
 BOSS_RAGE_THRESHOLD = 25   # Boss langsung memasuki Fase Marah saat HP <= 25
 
-# Konfigurasi Eclipse Blindness (Kegelapan Lebih Pekat + Senter Kursor Lebih Sempit)
+#Konfigurasi Eclipse Blindness (Kegelapan Lebih Pekat + Senter Kursor Lebih Sempit)
 BLIND_ALPHA_NORMAL = 254   # Nyaris hitam pekat total di luar sorotan kursor
 BLIND_ALPHA_ENRAGED = 255  # Hitam pekat absolut (100% gelap) saat Boss marah (HP <= 25)
 LIGHT_RADIUS_NORMAL = 86
@@ -144,6 +142,7 @@ TOTAL_LEVELS = len(THEME_ORDER) * LEVELS_PER_MAP
 # True = aktifkan Boss di semua stage. False = Boss khusus Stage 10
 MODE_BOSS = False
 
+#menentukan target skor pemain tiap level
 LEVEL_TARGETS = {
     1: 250,
     2: 350,
@@ -157,6 +156,7 @@ LEVEL_TARGETS = {
     10: 1300,
 }
 
+#menentukan langkah pemain tiap level
 LEVEL_MOVES = {
     1: 20,
     2: 22,
@@ -170,8 +170,8 @@ LEVEL_MOVES = {
     10: 120,
 }
 
-BOSS_INITIAL_OBSTACLES = [(2, 3), (2, 4), (5, 1), (6, 6)]
-JUMLAH_PERMATA_STAGE = 3
+BOSS_INITIAL_OBSTACLES = [(2, 3), (2, 4), (5, 1), (6, 6)] #menentukan posisi awal rintangan
+JUMLAH_PERMATA_STAGE = 3 #menentukan jumlah permata yang harus dikumpulkan dalam satu stage
 
 # Bentuk balok tetap (tidak bisa diputar - konsep drag and drop murni)
 BLOCK_SHAPES = [
@@ -199,6 +199,7 @@ BLOCK_SHAPES = [
     [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2), (1, 2)],
 ]
 
+#menyimpan informasi mini game pada setiap perpindahan tema dan mengatur mini game
 TRANSITION_MINIGAME_INFO = {
     ("Candy", "Ocean"): {
         "kind": "matematika",
@@ -225,6 +226,7 @@ TRANSITION_MINIGAME_INFO = {
     },
 }
 
+#menyimpan daftar mini game yang dapat dipilih secara acak ketika pemain menghadapi boss pada level terakhir BoomSquare
 BOSS_RANDOM_MINIGAME_POOL = [
     {
         "kind": "matematika",
@@ -256,38 +258,38 @@ BOSS_RANDOM_MINIGAME_POOL = [
     },
 ]
 
-
+#menentukan tema yang digunakan berdasarkan level pemain
 def get_theme_for_level(level: int) -> str:
     idx = max(0, min(len(THEME_ORDER) - 1, (level - 1) // LEVELS_PER_MAP))
     return THEME_ORDER[idx]
 
-
+#memeriksa apakah level tersebut merupakan level terakhir
 def is_map_final_level(level: int) -> bool:
     return level % LEVELS_PER_MAP == 0
 
-
+#memeriksa apakah level tersebut ada perpindahan tema
 def has_map_transition_after(level: int) -> bool:
     return is_map_final_level(level) and level < TOTAL_LEVELS
 
-
+#menentukan pasangan tema sebelum dan sesudah perpindahan
 def get_transition_pair(level: int):
     if not has_map_transition_after(level):
         return None
     return (get_theme_for_level(level), get_theme_for_level(level + 1))
 
-
+#membatasi nilai warna RGB agar tetap berada dalam rentang yang valid
 def clamp_rgb(r, g, b):
     return (max(0, min(255, int(r))), max(0, min(255, int(g))), max(0, min(255, int(b))))
 
-
+#mengubah tingkat kecerahan warna
 def tint(color, delta):
     return clamp_rgb(color[0] + delta, color[1] + delta, color[2] + delta)
 
-
+#memeriksa apakah warna tersebut merupakan warna gelap
 def is_dark(color):
     return (color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114) < 128
 
-
+#membuat dan memilih jenis huruf yang digunakan dalam permainan
 def make_font(size: int, bold: bool = True):
     for name in ("segoeui", "arial", "dejavusans", "helvetica"):
         try:
@@ -298,22 +300,19 @@ def make_font(size: int, bold: bool = True):
             pass
     return pygame.font.Font(None, size + 4)
 
-
+#menggambar objek berbentuk persegi atau persegi panjang dengan penanganan perbedaan dukungan fitur
 def draw_rect_safe(surf, color, rect, width=0, border_radius=0):
     try:
         pygame.draw.rect(surf, color, rect, width=width, border_radius=border_radius)
     except TypeError:
         pygame.draw.rect(surf, color, rect, width)
 
-
+#menentukan lokasi file aset yang dibutuhkan permainan
 def resource_path(rel):
     base = getattr(sys, "_MEIPASS", os.path.abspath("."))
     return os.path.join(base, rel)
 
-
-# ============================================================================
-# 1B) LOGO RESMI BOOMSQUARE & IKON TASKBAR PC
-# ============================================================================
+# LOGO RESMI BOOMSQUARE & IKON TASKBAR PC
 LOGO_PIXEL_BOOM = [
     "######....#####....#####...##...##",
     "##...##..##...##..##...##..###.###",
@@ -342,7 +341,7 @@ LOGO_WORLD_SQUARES = [
     (135, 65, 245),   # Galaxy Purple
 ]
 
-
+#menggambar tulisan dengan gaya pixel art
 def _draw_pixel_word(surf, rows, center_x, center_y, target_w, target_h):
     num_rows = len(rows)
     num_cols = max(len(r) for r in rows)
@@ -351,87 +350,91 @@ def _draw_pixel_word(surf, rows, center_x, center_y, target_w, target_h):
     start_x = center_x - target_w / 2.0
     start_y = center_y - target_h / 2.0
 
+  #menentukan warna tulisan
     left_col = (255, 213, 101)
     right_col = (253, 159, 97)
 
+  #membaca pola pixel art
     for r_idx, row in enumerate(rows):
         for c_idx, ch in enumerate(row):
             if ch == "#":
-                t = c_idx / max(1, num_cols - 1)
+                t = c_idx / max(1, num_cols - 1) #menghasilkan gradasi warna
                 col = (
                     int(left_col[0] + (right_col[0] - left_col[0]) * t),
                     int(left_col[1] + (right_col[1] - left_col[1]) * t),
                     int(left_col[2] + (right_col[2] - left_col[2]) * t),
                 )
-                x0 = int(round(start_x + c_idx * px_w))
+                x0 = int(round(start_x + c_idx * px_w)) #menggambar setiap piksel pada layar
                 y0 = int(round(start_y + r_idx * px_h))
                 x1 = int(round(start_x + (c_idx + 1) * px_w))
                 y1 = int(round(start_y + (r_idx + 1) * px_h))
                 pygame.draw.rect(surf, col, pygame.Rect(x0, y0, max(1, x1 - x0), max(1, y1 - y0)))
 
-
+#menyimpan data logo BoomSquare di dalam kode program
 EMBEDDED_BOOMSQUARE_LOGO_ZLIB_B64 = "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"
-_EMBEDDED_LOGO_BASE_SURFACE = None
+_EMBEDDED_LOGO_BASE_SURFACE = None #menyediakan tempat penyimpanan sementara untuk gambar logo
 
-
+#mengambil gambar logo yang tersimpan di dalam kode
 def _get_embedded_logo_surface():
     global _EMBEDDED_LOGO_BASE_SURFACE
     if _EMBEDDED_LOGO_BASE_SURFACE is not None:
         return _EMBEDDED_LOGO_BASE_SURFACE
-    try:
+    try: #mengembalikan data logo ke bentuk gambar
         import base64 as _logo_b64
         import zlib as _logo_zlib
         raw_png = _logo_zlib.decompress(_logo_b64.b64decode(EMBEDDED_BOOMSQUARE_LOGO_ZLIB_B64))
-        surf = pygame.image.load(io.BytesIO(raw_png), "boomsquare_logo.png")
+        surf = pygame.image.load(io.BytesIO(raw_png), "boomsquare_logo.png") #memuat dan menyimpan gambar logo
         _EMBEDDED_LOGO_BASE_SURFACE = surf
         return surf
-    except Exception:
+    except Exception: #menangani kegagalan pemuatan logo
         return None
 
-
+#mengatur ukuran gambar logo dan bentuk sudutnya
 def _scale_and_round_logo(loaded: pygame.Surface, size: int, rounded: bool) -> pygame.Surface:
-    if pygame.display.get_surface() is not None:
+    if pygame.display.get_surface() is not None: #menyesuaikan format gambar agar dapat ditampilkan dengan dukungan transparansi
         try:
             loaded = loaded.convert_alpha()
         except Exception:
             pass
-    try:
+    try: #mengubah ukuran gambar logo
         scaled = pygame.transform.smoothscale(loaded, (size, size))
     except Exception:
         scaled = pygame.transform.scale(loaded, (size, size))
-    if rounded:
+    if rounded: #membuat area pembatas dengan sudut membulat
         mask_surf = pygame.Surface((size, size), pygame.SRCALPHA)
         draw_rect_safe(mask_surf, (255, 255, 255, 255), (0, 0, size, size), border_radius=max(12, size // 8))
-        out = pygame.Surface((size, size), pygame.SRCALPHA)
+        out = pygame.Surface((size, size), pygame.SRCALPHA) #menghasilkan gambar logo dengan sudut membulat
         out.blit(scaled, (0, 0))
         out.blit(mask_surf, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
         return out
-    return scaled
+    return scaled #mengembalikan gambar logo tanpa sudut membulat jika pilihan rounded bernilai salah
 
-
+#membuat gambar logo BoomSquare dengan ukuran dan bentuk yang dapat diatur
 def create_boomsquare_logo_surface(size: int = 256, rounded: bool = False) -> pygame.Surface:
-    for candidate in ("boomsquare_logo.png", "1.jpg", os.path.join("assets", "logo.png")):
+    for candidate in ("boomsquare_logo.png", "1.jpg", os.path.join("assets", "logo.png")): #mencari file logo di beberapa lokasi
         full_p = resource_path(candidate)
         if os.path.exists(full_p):
-            try:
+            try: #memuat dan menyesuaikan logo dari file
                 loaded = pygame.image.load(full_p)
                 return _scale_and_round_logo(loaded, size, rounded)
             except Exception:
                 pass
 
+  #membuat bidang dasar logo dan menentukan warna serta bentuk sudutnya
     embedded_logo = _get_embedded_logo_surface()
     if embedded_logo is not None:
         try:
             return _scale_and_round_logo(embedded_logo, size, rounded)
         except Exception:
             pass
-
+#menyiapkan tampilan logo alternatif
     surf = pygame.Surface((size, size), pygame.SRCALPHA)
     outer_bg = (244, 236, 224)
     inner_bg = (249, 243, 236)
     border_col = (153, 145, 134)
     rad = max(12, size // 8) if rounded else 0
 
+  #membuat bingkai luar dan bagian dalam logo
     draw_rect_safe(surf, outer_bg, pygame.Rect(0, 0, size, size), border_radius=rad)
 
     inset = max(4, int(round(size * 0.108)))
@@ -440,6 +443,7 @@ def create_boomsquare_logo_surface(size: int = 256, rounded: bool = False) -> py
     draw_rect_safe(surf, inner_bg, inner_rect, border_radius=inner_rad)
     draw_rect_safe(surf, border_col, inner_rect, width=max(1, size // 128), border_radius=inner_rad)
 
+  #mengatur ukuran, jarak, dan posisi kotak-kotak warna pada logo
     sq_size = max(3, int(round(size * 0.088)))
     sq_gap = max(2, int(round(size * 0.032)))
     total_row_w = 5 * sq_size + 4 * sq_gap
@@ -447,17 +451,19 @@ def create_boomsquare_logo_surface(size: int = 256, rounded: bool = False) -> py
     top_sq_y = int(round(size * 0.228))
     bot_sq_y = int(round(size * 0.684))
 
+  #menggambar kotak-kotak berwarna sebagai elemen visual logo
     for i, sq_col in enumerate(LOGO_WORLD_SQUARES):
         sx = row_start_x + i * (sq_size + sq_gap)
         pygame.draw.rect(surf, sq_col, pygame.Rect(sx, top_sq_y, sq_size, sq_size))
         pygame.draw.rect(surf, sq_col, pygame.Rect(sx, bot_sq_y, sq_size, sq_size))
 
+  #menampilkan tulisan BOOM dan SQUARE pada logo
     _draw_pixel_word(surf, LOGO_PIXEL_BOOM, size / 2.0, size * 0.428, size * 0.405, size * 0.084)
     _draw_pixel_word(surf, LOGO_PIXEL_SQUARE, size / 2.0, size * 0.562, size * 0.575, size * 0.084)
 
     return surf
 
-
+#membuat beberapa ukuran gambar logo untuk dijadikan ikon aplikasi Windows
 def _build_windows_ico_bytes(sizes=(16, 32, 48, 64, 128)) -> bytes:
     png_blobs = []
     for sz in sizes:
@@ -466,12 +472,14 @@ def _build_windows_ico_bytes(sizes=(16, 32, 48, 64, 128)) -> bytes:
         pygame.image.save(s, buf, "PNG")
         png_blobs.append((sz, buf.getvalue()))
 
+  #menyiapkan struktur data untuk menyusun beberapa gambar PNG menjadi satu berkas ikon .ico
     count = len(png_blobs)
     header = struct.pack("<HHH", 0, 1, count)
     offset = 6 + count * 16
     entries = bytearray()
     payload = bytearray()
 
+  #menggabungkan seluruh ukuran gambar menjadi satu data ikon Windows
     for sz, blob in png_blobs:
         dim = 0 if sz >= 256 else sz
         entries.extend(struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(blob), offset))
@@ -480,7 +488,7 @@ def _build_windows_ico_bytes(sizes=(16, 32, 48, 64, 128)) -> bytes:
 
     return bytes(header + entries + payload)
 
-
+#memasang logo BoomSquare sebagai ikon jendela aplikasi
 def apply_pc_window_and_taskbar_icon():
     try:
         icon_64 = create_boomsquare_logo_surface(64, rounded=False)
@@ -488,20 +496,24 @@ def apply_pc_window_and_taskbar_icon():
     except Exception:
         pass
 
+  #memeriksa sistem operasi yang digunakan
     if not sys.platform.startswith("win"):
         return
-
+      
+#mengambil informasi jendela aplikasi Windows
     try:
         import ctypes
         wm_info = pygame.display.get_wm_info()
         hwnd = wm_info.get("window")
         if not hwnd:
             return
-
+          
+#menyimpan ikon BoomSquare dalam format .ico pada folder sementara Windows    
         ico_path = os.path.join(tempfile.gettempdir(), "boomsquare_app_taskbar_merged.ico")
         with open(ico_path, "wb") as f:
             f.write(_build_windows_ico_bytes())
 
+      #menyiapkan konstanta dan akses ke fungsi Windows untuk mengatur ikon aplikasi
         user32 = ctypes.windll.user32
         IMAGE_ICON = 1
         LR_LOADFROMFILE = 0x00000010
@@ -510,27 +522,28 @@ def apply_pc_window_and_taskbar_icon():
         ICON_SMALL = 0
         ICON_BIG = 1
 
+      #memuat ikon BoomSquare dalam dua ukuran berbeda
         hicon_big = user32.LoadImageW(0, ico_path, IMAGE_ICON, 64, 64, LR_LOADFROMFILE)
         hicon_small = user32.LoadImageW(0, ico_path, IMAGE_ICON, 32, 32, LR_LOADFROMFILE)
-        if not hicon_big:
+        if not hicon_big: #menyediakan alternatif apabila ikon gagal dimuat
             hicon_big = user32.LoadImageW(0, ico_path, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
         if not hicon_small:
             hicon_small = hicon_big
 
+      #memasang ikon kecil dan besar pada jendela aplikasi BoomSquare
         if hicon_small:
             user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, hicon_small)
         if hicon_big:
             user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, hicon_big)
-    except Exception:
+    except Exception: #mencegah program berhenti apabila terjadi kesalahan saat pengaturan ikon
         pass
 
-
-# ============================================================================
 # 2) SOUND MANAGER
-# ============================================================================
+#menentukan folder dan format file audio yang digunakan
 SOUND_DIR = os.path.join("assets", "sounds")
 EXTENSIONS = (".ogg", ".mp3", ".wav")
 
+#menentukan jenis audio dan tingkat volume masing-masing suara
 SFX_VOLUMES = {
     "click": 0.6,
     "place": 0.8,
@@ -545,8 +558,8 @@ SFX_VOLUMES = {
 MUSIC_NAMES = ("bgm", "boss")
 _RATE = 11025
 
-
-def _tone(f0, f1, dur, vol=0.5, shape="sine", decay=3.0):
+#menghasilkan suara berdasarkan frekuensi, durasi, volume, dan bentuk gelombang tertentu
+def _tone(f0, f1, dur, vol=0.5, shape="sine", decay=3.0): 
     n = int(_RATE * dur)
     out, phase = [], 0.0
     inv_rate = (2.0 * math.pi) / _RATE
@@ -560,14 +573,14 @@ def _tone(f0, f1, dur, vol=0.5, shape="sine", decay=3.0):
         out.append(s * env * vol)
     return out
 
-
+#menggabungkan beberapa nada menjadi satu rangkaian suara
 def _seq(notes, dur, vol=0.45, shape="sine", decay=2.0):
     out = []
     for f in notes:
         out.extend(_tone(f, f, dur, vol, shape, decay))
     return out
 
-
+#menyimpan hasil suara digital ke dalam file WAV
 def _write(path, samples):
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
@@ -577,7 +590,7 @@ def _write(path, samples):
             b"".join(struct.pack("<h", int(max(-1.0, min(1.0, s)) * 32767)) for s in samples)
         )
 
-
+#membuat musik latar dengan menggabungkan nada melodi dan bass
 def _music_loop(melody_notes, bass_notes, step, shape, seed):
     rnd = random.Random(seed)
     mel, bass = [], []
@@ -588,7 +601,7 @@ def _music_loop(melody_notes, bass_notes, step, shape, seed):
         bass.extend(_tone(b, b, step, 0.25, "sine", 1.5))
     return [a + b for a, b in zip(mel, bass)]
 
-
+#membuat suara pengganti secara otomatis apabila file audio belum tersedia
 def _build_placeholder(name):
     if name == "click":
         return _tone(900, 600, 0.05, 0.5, decay=5)
@@ -614,7 +627,7 @@ def _build_placeholder(name):
         return _music_loop((440, 523, 587, 659, 698), (110, 110, 131, 98), 0.15, "square", 3)
     return []
 
-
+#membuat pengelola utama untuk seluruh sistem audio BoomSquare
 class SoundManager:
     def __init__(self, music_volume=0.4, sfx_volume=1.0):
         self.music_volume = music_volume
@@ -625,6 +638,7 @@ class SoundManager:
         self.music_paths = {}
         self.audio_ready = False
 
+      #mengaktifkan sistem audio Pygame
         try:
             if not pygame.mixer.get_init():
                 pygame.mixer.init(44100, -16, 2, 512)
@@ -634,6 +648,7 @@ class SoundManager:
             print(f"[Audio] Berjalan dalam mode senyap ({e})")
             return
 
+      #mencari, membuat, dan memuat file efek suara
         try:
             os.makedirs(SOUND_DIR, exist_ok=True)
             for name, vol in SFX_VOLUMES.items():
@@ -645,7 +660,7 @@ class SoundManager:
                         self.sfx[name] = snd
                     except Exception:
                         pass
-            for n in MUSIC_NAMES:
+            for n in MUSIC_NAMES: #mencari file musik bgm dan boss, kemudian menyimpan lokasi file tersebut, volume musik juga diatur berdasarkan nilai music_volume
                 path = self._find_or_create(n)
                 if path and os.path.exists(path) and os.path.getsize(path) > 44:
                     self.music_paths[n] = path
@@ -653,6 +668,7 @@ class SoundManager:
         except Exception as e:
             print(f"[Audio] Sebagian file audio dilewati ({e})")
 
+  #mencari file audio yang sudah tersedia atau membuat file suara pengganti
     def _find_or_create(self, name):
         for ext in EXTENSIONS:
             p = resource_path(os.path.join(SOUND_DIR, name + ext))
@@ -665,6 +681,7 @@ class SoundManager:
         except Exception:
             return None
 
+  #memutar efek suara berdasarkan nama yang dipanggil
     def play_sfx(self, name):
         if not self.audio_ready or self.muted or name not in self.sfx:
             return
@@ -675,6 +692,7 @@ class SoundManager:
         except Exception:
             pass
 
+  #memutar musik latar sesuai kondisi permainan
     def play_music(self, name, loop=True, fade_ms=400):
         if not self.audio_ready or name not in self.music_paths:
             return
@@ -693,6 +711,7 @@ class SoundManager:
         except Exception:
             pass
 
+  #menghentikan musik latar secara bertahap
     def stop_music(self, fade_ms=400):
         if not self.audio_ready:
             return
@@ -702,6 +721,7 @@ class SoundManager:
         except Exception:
             pass
 
+  #menjeda musik sementara
     def pause_music(self):
         if self.audio_ready:
             try:
@@ -709,6 +729,7 @@ class SoundManager:
             except Exception:
                 pass
 
+  #melanjutkan musik yang sebelumnya dijeda
     def resume_music(self):
         if self.audio_ready:
             try:
@@ -716,6 +737,7 @@ class SoundManager:
             except Exception:
                 pass
 
+  #mengatur volume musik latar
     def set_music_volume(self, v):
         self.music_volume = max(0.0, min(1.0, v))
         if self.audio_ready and not self.muted:
@@ -724,9 +746,11 @@ class SoundManager:
             except Exception:
                 pass
 
+  #mengatur volume efek suara
     def set_sfx_volume(self, v):
         self.sfx_volume = max(0.0, min(1.0, v))
 
+  #mengaktifkan atau menonaktifkan suara permainan
     def toggle_mute(self):
         self.muted = not self.muted
         if self.audio_ready:
@@ -738,6 +762,7 @@ class SoundManager:
                 pass
         return self.muted
 
+  #menyediakan fungsi khusus untuk memanggil suara berdasarkan kejadian dalam permainan
     def background_music(self): self.play_music("bgm")
     def button_click(self): self.play_sfx("click")
     def block_placed(self): self.play_sfx("place")
@@ -749,21 +774,20 @@ class SoundManager:
     def boss_battle(self): self.play_music("boss")
     def end_boss_battle(self): self.play_music("bgm")
 
+  #mengatur audio ketika pemain berhasil memenangkan permainan
     def win(self):
         self.stop_music(250)
         self.play_sfx("win")
 
+  #mengatur audio ketika permainan berakhir karena pemain kalah
     def game_over(self):
         self.stop_music(250)
         self.play_sfx("gameover")
 
-
-# ============================================================================
 # 3) MINIGAME PERGANTIAN MAP & SKILL BOSS: MATEMATIKA
-# ============================================================================
-class MiniGameMatematika:
+class MiniGameMatematika: #membuat class yang mengatur seluruh mekanisme mini game matematika
     def __init__(self, lebar, tinggi, durasi=45, target=5, tingkat=2, sound=None, blind_mode=False):
-        self.lebar = lebar
+        self.lebar = lebar #Menyimpan pengaturan awal mini game
         self.tinggi = tinggi
         self.durasi = durasi
         self.target = target
@@ -772,10 +796,10 @@ class MiniGameMatematika:
         self.blind_mode = blind_mode
         self.cursor_pos = (lebar // 2, tinggi // 2)
         self.darkness_mask = self._build_blind_mask(lebar, tinggi, 42, 98) if blind_mode else None
-        self.font = pygame.font.SysFont("arial", 28)
+       self.font = pygame.font.SysFont("arial", 28) #menentukan jenis dan ukuran huruf yang digunakan dalam mini game
         self.font_besar = pygame.font.SysFont("arial", 64)
         self.font_blind = make_font(13, True)
-        self.mulai = pygame.time.get_ticks()
+        self.mulai = pygame.time.get_ticks() #mengatur kondisi awal permainan dan membuat soal pertama
         self.benar = 0
         self.ketikan = ""
         self.info = ""
@@ -785,13 +809,14 @@ class MiniGameMatematika:
         self.last_soal = None
         self.buat_soal()
 
+#membuat lapisan gelap yang digunakan dalam mode blind
     @staticmethod
     def _build_blind_mask(w, h, inner_r, outer_r):
         surf = pygame.Surface((w * 2, h * 2), pygame.SRCALPHA)
         surf.fill((0, 0, 2, 254))
         cx, cy = w, h
         steps = 40
-        for i in range(steps, -1, -1):
+        for i in range(steps, -1, -1): #membuat efek gelap secara bertahap di sekitar titik pusat
             t = i / steps
             r = int(inner_r + (outer_r - inner_r) * t)
             alpha = int(254 * (t ** 1.15))
@@ -799,10 +824,12 @@ class MiniGameMatematika:
         pygame.draw.circle(surf, (0, 0, 0, 0), (cx, cy), inner_r)
         return surf
 
+#menghitung sisa waktu yang dimiliki pemain
     def sisa_waktu(self):
         berlalu = (pygame.time.get_ticks() - self.mulai) / 1000
         return max(0, self.durasi - berlalu)
 
+#menentukan jenis operasi dan rentang angka berdasarkan tingkat kesulitan
     def buat_soal(self):
         if self.tingkat == 1:
             daftar_op = ["+", "-"]
@@ -814,11 +841,12 @@ class MiniGameMatematika:
             daftar_op = ["+", "-", "x"]
             maks = 50
 
+      #mengacak jenis operasi matematika yang akan diberikan
         for _ in range(12):
             opsi = list(daftar_op)
             random.shuffle(opsi)
             op_cand = random.choice(opsi)
-            if op_cand == "x":
+            if op_cand == "x": #menentukan angka yang digunakan dalam soal
                 a_cand = random.randint(2, 5 + 3 * self.tingkat)
                 b_cand = random.randint(2, 9)
             else:
@@ -829,6 +857,7 @@ class MiniGameMatematika:
             if (op_cand, a_cand, b_cand) != self.last_soal:
                 break
 
+      #menyimpan soal dan menghitung jawaban yang benar
         self.op = op_cand
         self.a = a_cand
         self.b = b_cand
@@ -842,9 +871,11 @@ class MiniGameMatematika:
             self.jawaban = self.a * self.b
         self.ketikan = ""
 
+#memperbarui posisi kursor pemain
     def set_cursor_pos(self, pos):
         self.cursor_pos = pos
 
+#mengatur masukan keyboard yang digunakan pemain untuk menjawab soal
     def handle_event(self, event):
         if self.selesai:
             return
@@ -856,37 +887,40 @@ class MiniGameMatematika:
             elif event.unicode.isdigit() and len(self.ketikan) < 4:
                 self.ketikan += event.unicode
 
+#memeriksa jawaban yang dimasukkan pemain
     def periksa(self):
         if self.ketikan == "":
             return
-        if int(self.ketikan) == self.jawaban:
+        if int(self.ketikan) == self.jawaban: #menambahkan jumlah jawaban benar dan memutar efek suara
             self.benar += 1
             self.info = "Benar!"
             if self.sound:
                 self.sound.correct_answer()
-            if self.benar >= self.target:
+            if self.benar >= self.target: #jika jumlah jawaban benar sudah mencapai target, mini game dinyatakan selesai dan berhasil
                 self.selesai = True
                 self.berhasil = True
                 return
-        else:
+        else: #Memberikan informasi ketika jawaban pemain salah
             self.info = "Salah! Jawabannya " + str(self.jawaban)
             if self.sound:
                 self.sound.wrong_answer()
         self.buat_soal()
 
+#memeriksa apakah waktu permainan sudah habis
     def update(self):
         if not self.selesai and self.sisa_waktu() <= 0:
             self.selesai = True
             self.berhasil = False
             self.timed_out = True
 
-    def gambar(self, layar):
+    def gambar(self, layar): #menggambar seluruh elemen visual mini game matematika
         layar.fill((45, 30, 70))
         tengah = self.lebar // 2
 
-        judul = self.font.render("MINI GAME: MATEMATIKA", True, (255, 255, 255))
+        judul = self.font.render("MINI GAME: MATEMATIKA", True, (255, 255, 255)) #menampilkan judul mini game
         layar.blit(judul, (tengah - judul.get_width() // 2, 40))
 
+      #Membuat indikator waktu berupa progress bar
         sisa = self.sisa_waktu()
         panjang = self.lebar - 80
         draw_rect_safe(layar, (90, 70, 110), (40, 100, panjang, 20), border_radius=8)
@@ -895,16 +929,20 @@ class MiniGameMatematika:
             warna = (80, 200, 120) if sisa > 10 else (230, 70, 70)
             draw_rect_safe(layar, warna, (40, 100, isi, 20), border_radius=8)
 
+      #menampilkan jumlah waktu yang masih tersedia dalam satuan detik
         t_waktu = self.font.render(f"{int(sisa)} detik", True, (230, 220, 240))
         layar.blit(t_waktu, (tengah - t_waktu.get_width() // 2, 135))
 
+      #menampilkan perkembangan jumlah jawaban benar
         t_benar = self.font.render("Benar: " + str(self.benar) + " / " + str(self.target), True, (255, 200, 120))
         layar.blit(t_benar, (tengah - t_benar.get_width() // 2, 180))
 
+      #menampilkan soal matematika yang harus dijawab
         soal = str(self.a) + " " + self.op + " " + str(self.b) + " = ?"
         t_soal = self.font_besar.render(soal, True, (255, 255, 255))
         layar.blit(t_soal, (tengah - t_soal.get_width() // 2, 260))
 
+      #membuat kotak untuk menampilkan jawaban pemain
         kotak = pygame.Rect(tengah - 110, 360, 220, 70)
         draw_rect_safe(layar, (255, 255, 255), kotak, border_radius=10)
         t_ketik = self.font_besar.render(self.ketikan, True, (45, 30, 70))
@@ -913,10 +951,12 @@ class MiniGameMatematika:
             (kotak.centerx - t_ketik.get_width() // 2, kotak.centery - t_ketik.get_height() // 2),
         )
 
+      #menampilkan informasi mengenai hasil jawaban pemain
         t_info = self.font.render(self.info, True, (255, 220, 120))
         layar.blit(t_info, (tengah - t_info.get_width() // 2, 455))
 
 
+      #mengatur efek penglihatan ketika blind mode diaktifkan
         if self.blind_mode and self.darkness_mask is not None:
             cx, cy = int(self.cursor_pos[0]), int(self.cursor_pos[1])
             t_now = pygame.time.get_ticks() / 1000.0
@@ -925,10 +965,8 @@ class MiniGameMatematika:
             layar.blit(self.darkness_mask, (cx + fx - self.lebar, cy + fy - self.tinggi))
             pygame.draw.circle(layar, (150, 75, 220), (cx + fx, cy + fy), 98, width=1)
 
-
-# ============================================================================
 # 3A) EMBEDDED MINIGAME PAYLOADS & ADAPTER UNIVERSAL (PYGAME + TKINTER)
-# ============================================================================
+#menyimpan kode mini game langsung di dalam program BoomSquare
 import base64 as _mg_base64
 import types as _mg_types
 import zlib as _mg_zlib
@@ -942,7 +980,7 @@ EMBEDDED_MINIGAME_SOURCES = {
 
 _EMBEDDED_MINIGAME_CACHE = {}
 
-
+#mengubah data suara berformat PCM dengan frekuensi 22.050 Hz dan satu saluran audio menjadi objek suara yang dapat diputar oleh Pygame
 def _pcm22k_mono_to_sound(raw_pcm_bytes: bytes):
     """Konversi buffer PCM 22050Hz mono ke WAV in-memory agar pitch akurat pada mixer 44100Hz stereo."""
     buf = io.BytesIO()
@@ -954,7 +992,7 @@ def _pcm22k_mono_to_sound(raw_pcm_bytes: bytes):
     buf.seek(0)
     return pygame.mixer.Sound(file=buf)
 
-
+#menyesuaikan sistem efek suara pada mini game Pygame
 def _patch_pygame_minigame_soundfx(mod):
     """Pastikan SFX 22050Hz mono milik minigame Pygame diputar di pitch normal pada mixer BoomSquare."""
     sfx_cls = getattr(mod, "SoundFX", None)
@@ -987,7 +1025,7 @@ def _patch_pygame_minigame_soundfx(mod):
 
     sfx_cls._boomsquare_patched = True
 
-
+#mengambil kode mini game dari EMBEDDED_MINIGAME_SOURCES
 def _load_embedded_minigame_module(key: str):
     if key in _EMBEDDED_MINIGAME_CACHE:
         return _EMBEDDED_MINIGAME_CACHE[key]
@@ -1000,7 +1038,7 @@ def _load_embedded_minigame_module(key: str):
     _EMBEDDED_MINIGAME_CACHE[key] = mod
     return mod
 
-
+#menentukan apakah mini game berbasis Tkinter berhasil diselesaikan
 def _extract_tk_win(payload) -> bool:
     if isinstance(payload, bool):
         return payload
@@ -1021,13 +1059,14 @@ def _extract_tk_win(payload) -> bool:
         return payload.lower() in ("win", "won", "victory", "menang", "clear")
     return False
 
-
+#menghubungkan antara mini game dengan tampilan utama BoomSquare
 class EmbeddedMinigameAdapter:
     """
     Pembungkus agar minigame Pygame (Tebak Gambar / Tebak Brand) dan
     Tkinter (Memory Card Normal / Nightmare) berjalan mulus di dalam loop BoomSquareGUI.
     """
 
+#menyiapkan jenis mini game, judul, tampilan GUI, dan status permainan
     def __init__(self, kind: str, title: str, gui_ref, blind_mode: bool = False):
         self.kind = kind
         self.title = title
@@ -1043,6 +1082,7 @@ class EmbeddedMinigameAdapter:
         self._font_title = make_font(22, True)
         self._font_sub = make_font(15, False)
 
+#membuat efek gelap dengan area sorotan di sekitar kursor
     @staticmethod
     def _build_pygame_blind_overlay(w: int, h: int, inner_r: int = 56, outer_r: int = 128):
         surf = pygame.Surface((w * 2, h * 2), pygame.SRCALPHA)
@@ -1057,6 +1097,7 @@ class EmbeddedMinigameAdapter:
         pygame.draw.circle(surf, (0, 0, 0, 0), (cx, cy), inner_r)
         return surf
 
+#menjalankan mini game berbasis Pygame
     def _run_pygame_minigame(self, key: str, cls_name: str):
         mod = _load_embedded_minigame_module(key)
         gui = self.gui
@@ -1169,6 +1210,7 @@ class EmbeddedMinigameAdapter:
 
         return won, correct_count, max(1, total_levels), timed_out
 
+#menjalankan mini game Memory Card berbasis Tkinter
     def _run_tkinter_memory(self, key: str, frame_cls_name: str, win_title: str):
         import tkinter as tk
 
@@ -1374,9 +1416,11 @@ class EmbeddedMinigameAdapter:
 
         return outcome["won"], outcome["matched"], outcome["total"], outcome["timed_out"]
 
+#menangani event, tetapi pada kode ini belum berisi proses khusus (pass)
     def handle_event(self, event):
         pass
-
+      
+#menentukan dan menjalankan mini game sesuai jenisnya
     def update(self):
         if self._launched or self.selesai:
             return
@@ -1403,6 +1447,7 @@ class EmbeddedMinigameAdapter:
 
         self.selesai = True
 
+      #menampilkan layar pengantar mini game sebelum dijalankan
     def gambar(self, layar):
         self._frames_drawn += 1
         layar.fill((22, 14, 34))
@@ -1410,17 +1455,16 @@ class EmbeddedMinigameAdapter:
         t1 = self._font_title.render(self.title, True, GOLD)
         layar.blit(t1, t1.get_rect(center=(cx, cy)))
 
-
-# ============================================================================
 # 3B) ABYSSAL OVERLORD BOSS (50 HP, RAGE <= 25 HP, BLINDNESS PEKAT & LEMPAR BATU)
-# ============================================================================
+#mengatur karakter boss yang menjadi tantangan pada level terakhir BoomSquare
 class Boss:
-    def __init__(self, hp_maks=BOSS_MAX_HP, rage_threshold=BOSS_RAGE_THRESHOLD):
+    def __init__(self, hp_maks=BOSS_MAX_HP, rage_threshold=BOSS_RAGE_THRESHOLD): #mengatur HP maksimum boss, batas HP untuk memasuki fase marah, serta ukuran font
         self.hp_maks = hp_maks
         self.rage_threshold = rage_threshold
         self.font = make_font(15, True)
         self.reset()
 
+#mengembalikan kondisi boss ke keadaan awal
     def reset(self):
         self.hp = self.hp_maks
         self.display_hp = float(self.hp_maks)
@@ -1431,11 +1475,13 @@ class Boss:
         self.last_mg_milestone = 0
         self.hit_flash = 0.0
 
+#memperbarui tampilan HP boss secara bertahap agar perubahan HP terlihat lebih halus
     def update(self, dt):
         self.display_hp += (self.hp - self.display_hp) * min(1.0, dt * 10.0)
         if self.hit_flash > 0:
             self.hit_flash = max(0.0, self.hit_flash - dt)
 
+#mengurangi HP boss ketika menerima serangan
     def serang(self, jumlah_damage):
         """
         Kurangi HP Boss.
@@ -1461,9 +1507,11 @@ class Boss:
 
         return just_enraged, trigger_mg
 
+#memeriksa apakah HP boss sudah mencapai nol. Jika iya, fungsi mengembalikan True, yang menandakan boss telah kalah
     def kalah(self):
         return self.hp <= 0
 
+#menampilkan indikator HP boss pada layar permainan
     def gambar(self, layar, x, y, lebar, tinggi):
         draw_rect_safe(layar, (22, 16, 34), (x, y, lebar, tinggi), border_radius=8)
         ratio = max(0.0, self.display_hp / max(1, self.hp_maks))
@@ -1487,17 +1535,15 @@ class Boss:
              y + tinggi // 2 - teks.get_height() // 2),
         )
 
-
-# ============================================================================
 # 4) SFX MAKHLUK INTERAKTIF
-# ============================================================================
+#Membuat class untuk mengelola efek suara tambahan
 class ExtraCreatureSFX:
     def __init__(self, sound_manager: SoundManager):
-        self.sm = sound_manager
-        self.sounds = {}
-        if not sound_manager.audio_ready:
+        self.sm = sound_manager #Menerima SoundManager sebagai pengatur audio utama
+        self.sounds = {} #Menyimpan suara dalam dictionary self.sounds
+        if not sound_manager.audio_ready: #Memeriksa apakah sistem audio siap digunakan, jika belum, proses dihentikan
             return
-        try:
+        try: #membuat enam jenis suara
             self.sounds["pop"] = self._build_wav(self._synth_pop())
             self.sounds["splash"] = self._build_wav(self._synth_splash())
             self.sounds["monkey"] = self._build_wav(self._synth_monkey())
@@ -1507,6 +1553,7 @@ class ExtraCreatureSFX:
         except Exception:
             self.sounds = {}
 
+#Mengubah kumpulan data suara menjadi format WAV agar dapat diputar menggunakan Pygame
     def _build_wav(self, samples, rate=11025):
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
@@ -1518,6 +1565,7 @@ class ExtraCreatureSFX:
         buf.seek(0)
         return pygame.mixer.Sound(buf)
 
+#Menghasilkan suara letupan singkat dengan kombinasi gelombang dan noise
     def _synth_pop(self, rate=11025):
         rnd = random.Random(42)
         n = int(rate * 0.16)
@@ -1530,6 +1578,7 @@ class ExtraCreatureSFX:
             out.append((pop + burst) * 0.75)
         return out
 
+#Menghasilkan suara seperti percikan air menggunakan gelombang dan noise acak
     def _synth_splash(self, rate=11025):
         rnd = random.Random(11)
         n = int(rate * 0.22)
@@ -1539,6 +1588,7 @@ class ExtraCreatureSFX:
             for i in range(n)
         ]
 
+#Menghasilkan suara bernada tinggi dan berubah-ubah menyerupai suara monyet.
     def _synth_monkey(self, rate=11025):
         n = int(rate * 0.42)
         phase, out = 0.0, []
@@ -1550,6 +1600,7 @@ class ExtraCreatureSFX:
             out.append(val * (math.sin(math.pi * t) ** 0.5) * 0.55)
         return out
 
+#Menghasilkan suara rendah dan kasar menyerupai suara iblis
     def _synth_demon(self, rate=11025):
         rnd = random.Random(666)
         n = int(rate * 0.60)
@@ -1564,6 +1615,7 @@ class ExtraCreatureSFX:
             out.append((roar + fire) * env * 0.7)
         return out
 
+#Menggabungkan beberapa frekuensi untuk menghasilkan suara berat dan dalam.
     def _synth_golem(self, rate=11025):
         n = int(rate * 0.68)
         p1 = p2 = p3 = 0.0
@@ -1577,6 +1629,7 @@ class ExtraCreatureSFX:
             out.append(s * (math.sin(math.pi * t) ** 0.7) * 0.6)
         return out
 
+#Menggabungkan suara rendah, tinggi, dan noise untuk menghasilkan efek teriakan boss.
     def _synth_boss_scream(self, rate=11025):
         rnd = random.Random(999)
         n = int(rate * 0.58)
@@ -1595,6 +1648,7 @@ class ExtraCreatureSFX:
             out.append((roar + aura + grit) * env * 0.72)
         return out
 
+#Memainkan efek suara berdasarkan nama suara yang dipanggil
     def play(self, key: str):
         if self.sm.muted or not self.sm.audio_ready:
             return
@@ -1607,12 +1661,10 @@ class ExtraCreatureSFX:
             except Exception:
                 pass
 
-
-# ============================================================================
 # 5) KOMPONEN UI RESPONSIF
-# ============================================================================
+#Membuat tombol interaktif yang dapat digunakan pemain untuk menjalankan berbagai fitur dalam game
 class UIButton:
-    def __init__(self, rect, text="", bg=(255, 105, 150), fg=WHITE, radius=16, icon=None, font_size=22):
+    def __init__(self, rect, text="", bg=(255, 105, 150), fg=WHITE, radius=16, icon=None, font_size=22): #Mengatur atribut awal tombol
         self.rect = pygame.Rect(rect)
         self.text = text
         self.bg = bg
@@ -1624,11 +1676,13 @@ class UIButton:
         self.pressed = False
         self.anim = 0.0
 
+#Memperbarui kondisi tombol berdasarkan posisi kursor
     def update(self, mouse_pos, dt):
         self.hover = self.rect.collidepoint(mouse_pos)
         target = 1.0 if self.hover else 0.0
         self.anim += (target - self.anim) * min(1.0, 18.0 * dt)
 
+# Mendeteksi interaksi pemain terhadap tombol menggunakan mouse
     def handle_event(self, event, pos):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.rect.collidepoint(pos):
@@ -1638,6 +1692,7 @@ class UIButton:
             self.pressed = False
         return False
 
+#Menggambar tampilan tombol pada layar permainan.
     def draw(self, surf):
         inflate = int(self.anim * 4) if not self.pressed else -2
         offset_y = 3 if self.pressed else int(-self.anim * 2)
@@ -1687,6 +1742,7 @@ class UIButton:
             txt = self.font.render(self.text, True, self.fg)
             surf.blit(txt, txt.get_rect(center=(cx, cy)))
 
+#Menggambar ikon roda pengaturan atau gear
     @staticmethod
     def _draw_gear(surf, cx, cy, r, color):
         pygame.draw.circle(surf, color, (cx, cy), r, 2)
@@ -1699,17 +1755,19 @@ class UIButton:
                 2,
             )
 
-
+#Membuat komponen slider yang dapat digeser oleh pemain untuk mengatur nilai tertentu, misalnya volume suara dan musik
 class UISlider:
-    def __init__(self, x, y, w, value=0.5, accent=(255, 105, 150)):
+    def __init__(self, x, y, w, value=0.5, accent=(255, 105, 150)): #Mengatur atribut awal slider
         self.rect = pygame.Rect(x, y, w, 12)
         self.value = max(0.0, min(1.0, value))
         self.accent = accent
         self.dragging = False
 
+#Memeriksa apakah posisi kursor berada di sekitar area slider
     def is_hovered(self, pos):
         return self.rect.inflate(18, 26).collidepoint(pos)
 
+#Mengatur interaksi pemain ketika menggeser slider
     def handle_event(self, event, pos):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.is_hovered(pos):
@@ -1723,9 +1781,11 @@ class UISlider:
             return True
         return False
 
+#Menghitung nilai slider berdasarkan posisi horizontal kursor
     def _set_from_x(self, mx):
         self.value = max(0.0, min(1.0, (mx - self.rect.x) / self.rect.w))
 
+#Menggambar tampilan slider pada layar
     def draw(self, surf):
         draw_rect_safe(surf, (130, 130, 145), self.rect, border_radius=6)
         fill_w = int(self.rect.w * self.value)
@@ -1735,10 +1795,8 @@ class UISlider:
         pygame.draw.circle(surf, WHITE, (kx, ky), 12 if self.dragging else 10)
         pygame.draw.circle(surf, self.accent, (kx, ky), 7)
 
-
-# ============================================================================
 # 6) DUNIA INTERAKTIF PER MAP + ABYSSAL OVERLORD BOSS
-# ============================================================================
+#Membuat objek dunia interaktif berdasarkan tema dan mode permainan
 class InteractiveWorld:
     def __init__(self, theme_name: str, extra_sfx: ExtraCreatureSFX, mode: str = "full", is_boss: bool = False):
         self.theme_name = theme_name
@@ -1763,6 +1821,7 @@ class InteractiveWorld:
         self.font_shout = make_font(18, True)
         self._init_entities()
 
+#Membuat objek permen pada tema Candy
     def _spawn_candies(self):
         self.candies = []
         y_min = 68 if self.mode == "habitat" else 42
@@ -1779,6 +1838,7 @@ class InteractiveWorld:
                 "scale": 0.1,
             })
 
+# Membuat objek awal berdasarkan tema yang sedang digunakan
     def _init_entities(self):
         self.candies, self.fishes, self.stars = [], [], []
         y_min = 68 if self.mode == "habitat" else 40
@@ -1810,17 +1870,20 @@ class InteractiveWorld:
                     "phase": random.uniform(0, 6.28),
                 })
 
+# Menentukan posisi dan skala dasar karakter pada layar
     def _creature_anchor(self):
         if self.is_boss and self.mode == "habitat":
             return (LEBAR_PAPAN - 66, 90, 0.64)
         return (LEBAR_PAPAN // 2, 92, 0.68) if self.mode == "habitat" else (392, 165, 1.0)
 
+# Menentukan posisi kepala karakter monyet
     def _get_monkey_head(self):
         cx, cy, sc = self._creature_anchor()
         sway = math.sin(self.t * 2.1) * (10 * sc)
         shake = math.sin(self.t * 48) * 4 if self.shout_timer > 0 else 0
         return cx + sway + shake, cy - 6 * sc, 20 * sc
 
+# Memeriksa apakah kursor mouse sedang berada di atas objek yang dapat berinteraksi
     def is_hovering_interactive(self, pos):
         if self.is_boss:
             return False
@@ -1838,6 +1901,7 @@ class InteractiveWorld:
             return math.hypot(mx - cx, my - cy) <= 46 * sc
         return False
 
+# Mengatur respons objek ketika pemain melakukan klik mouse
     def handle_click(self, pos):
         if self.is_boss:
             return False
@@ -1923,6 +1987,7 @@ class InteractiveWorld:
                 return True
         return False
 
+# Mengaktifkan efek aura kosmik pada karakter
     def trigger_cosmic_aura(self, shout_text: str = "", sfx_key: str = "boss_scream"):
         if self.boss_defeated:
             return
@@ -1947,6 +2012,7 @@ class InteractiveWorld:
                 "color": random.choice([(180, 80, 255), (85, 210, 255), (255, 235, 255)]),
             })
 
+# Menjalankan animasi ketika Abyssal Overlord dikalahkan
     def trigger_boss_explosion(self):
         cx, cy, sc = self._creature_anchor()
         self.boss_exploding = False
@@ -1993,6 +2059,7 @@ class InteractiveWorld:
                 "gravity": 135.0,
             })
 
+# Memperbarui seluruh animasi dan pergerakan objek secara berkala
     def update(self, dt, mouse_pos):
         self.t += dt
         if self.shout_timer > 0:
@@ -2110,6 +2177,7 @@ class InteractiveWorld:
             if w["life"] <= 0:
                 self.waves.remove(w)
 
+# Menggambar seluruh tampilan dunia interaktif pada layar permainan
     def draw(self, surf):
         bg_col = (34, 12, 26) if (self.is_boss and self.boss_enraged) else self.theme["background"]
         surf.fill(bg_col)
@@ -2178,6 +2246,7 @@ class InteractiveWorld:
             draw_rect_safe(surf, border_col, box, width=2, border_radius=10)
             surf.blit(txt, txt.get_rect(center=box.center))
 
+# Menggambar permen berbentuk lingkaran dengan warna yang bervariasi, permen memiliki gerakan naik-turun dan efek kilauan berwarna putih
     def _draw_candy(self, surf):
         amp = 4 if self.mode == "habitat" else 6
         for c in self.candies:
@@ -2191,6 +2260,7 @@ class InteractiveWorld:
                 0.4, 2.2, 2,
             )
 
+# Menggambar ikan dan gelembung air. Bentuk ikan dibuat menggunakan kombinasi poligon, elips, dan lingkaran. Arah ikan juga disesuaikan dengan arah geraknya
     def _draw_ocean(self, surf):
         for b in self.bubbles:
             pygame.draw.circle(surf, WHITE, (int(b["x"]), int(b["y"])), max(1, int(b["r"])), 1)
@@ -2210,6 +2280,7 @@ class InteractiveWorld:
             pygame.draw.circle(surf, WHITE, (ex, ey), eye_r)
             pygame.draw.circle(surf, BLACK, (ex + facing, ey), max(1, eye_r - 2))
 
+# Menggambar karakter monyet dengan bagian tubuh, kepala, telinga, mata, dan mulut. Bentuk karakter dibuat menggunakan lingkaran, elips, dan garis
     def _draw_forest(self, surf):
         cx, cy, sc = self._creature_anchor()
         hx, hy, hr = self._get_monkey_head()
@@ -2247,6 +2318,7 @@ class InteractiveWorld:
                 3.3, 6.1, 2,
             )
 
+# Menggambar singgasana karakter pada tema Lava, bagian singgasana dibuat menggunakan persegi panjang dan poligon, dilengkapi warna gelap serta cahaya menyerupai lava
     def _draw_lava_throne(self, surf, cx, cy, sc):
         tx = int(cx)
         ty = int(cy + 14 * sc)
@@ -2327,6 +2399,7 @@ class InteractiveWorld:
             pygame.draw.polygon(surf, (255, 110, 30), flame_pts)
             pygame.draw.circle(surf, (255, 230, 110), (torch_x, int(torch_y - 3 * sc)), max(1, int(3 * sc)))
 
+# Menggambar karakter iblis pada tema Lava. karakter dilengkapi sayap, tanduk, mata, dan mulut, gerakan tubuh serta sayap dibuat menggunakan fungsi sinus sehingga terlihat bergerak
     def _draw_lava(self, surf):
         cx, cy, sc = self._creature_anchor()
         prev_clip = surf.get_clip()
@@ -2377,6 +2450,7 @@ class InteractiveWorld:
         if self.mode == "habitat":
             surf.set_clip(prev_clip)
 
+# Menggambar bintang dan karakter Abyssal Overlord pada tema Galaxy
     def _draw_galaxy(self, surf):
         for st in self.stars:
             if self.mode == "habitat" and not (54 <= st["y"] <= 122):
@@ -2483,12 +2557,10 @@ class InteractiveWorld:
         else:
             draw_rect_safe(surf, core, pygame.Rect(int(gx - 10 * sc), int(gy - 14 * sc), int(20 * sc), max(3, int(5 * sc))), border_radius=2)
 
-
-# ============================================================================
 # 7) APLIKASI UTAMA GUI BOOMSQUARE: ABYSSAL BOSS EDITION
-# ============================================================================
+# bagian utama yang mengatur tampilan antarmuka (GUI), alur permainan, level, mini game, suara, hingga pertarungan Boss
 class BoomSquareGUI:
-    def __init__(self):
+    def __init__(self): # mempersiapkan seluruh kebutuhan awal permainan
         pygame.init()
         pygame.font.init()
         pygame.display.init()
@@ -2607,6 +2679,7 @@ class BoomSquareGUI:
         self.play_world = InteractiveWorld(self._active_play_theme(), self.extra_sfx, mode="habitat", is_boss=False)
         self._build_ui()
 
+# membuat efek kegelapan dengan ukuran dua kali area papan permainan
     @staticmethod
     def _build_darkness_surface(max_alpha, outer_r, inner_r):
         """
@@ -2629,6 +2702,7 @@ class BoomSquareGUI:
         pygame.draw.circle(surf, (0, 0, 0, 0), (cx, cy), inner_r)
         return surf
 
+# menentukan ukuran awal jendela aplikasi berdasarkan resolusi layar perangkat
     @staticmethod
     def _compute_initial_window_size():
         try:
@@ -2642,6 +2716,7 @@ class BoomSquareGUI:
             pass
         return LEBAR_PAPAN, TINGGI_LAYAR
 
+# menampilkan layar pemuatan sebelum permainan dimulai
     def _show_loading_frame(self):
         self.window.fill(WARNA_BG)
         cx, cy = self.window.get_rect().center
@@ -2653,6 +2728,7 @@ class BoomSquareGUI:
         pygame.display.flip()
         pygame.event.pump()
 
+# menghitung skala tampilan permainan berdasarkan ukuran jendela
     def _viewport(self):
         self.window = pygame.display.get_surface() or self.window
         win_w, win_h = self.window.get_size()
@@ -2663,10 +2739,12 @@ class BoomSquareGUI:
         oy = (win_h - sh) // 2
         return scale, ox, oy, sw, sh
 
+# mengubah posisi kursor dari koordinat jendela menjadi koordinat logis permainan
     def to_logical(self, win_pos):
         scale, ox, oy, _, _ = self._viewport()
         return (int((win_pos[0] - ox) / scale), int((win_pos[1] - oy) / scale))
 
+# mengubah bentuk kursor menjadi tangan atau panah
     def _set_cursor(self, hand: bool):
         if hand == self._cursor_hand:
             return
@@ -2675,7 +2753,7 @@ class BoomSquareGUI:
             pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_HAND if hand else pygame.SYSTEM_CURSOR_ARROW)
         except Exception:
             pass
-
+# mengaktifkan atau menonaktifkan mode layar penuh
     def toggle_fullscreen(self):
         self.fullscreen = not self.fullscreen
         if self.fullscreen:
@@ -2685,22 +2763,24 @@ class BoomSquareGUI:
             self.window = pygame.display.set_mode(self.windowed_size, pygame.RESIZABLE)
         apply_pc_window_and_taskbar_icon()
 
+# menentukan tema permainan berdasarkan level yang sedang dimainkan dengan memanggil get_theme_for_level(self.current_level)
     def _active_play_theme(self) -> str:
         return get_theme_for_level(self.current_level)
 
-    # ------------------------------------------------------------------------
-    # LOGIKA BALOK DRAG & DROP & INTERAKSI BOSS
-    # ------------------------------------------------------------------------
+# LOGIKA BALOK DRAG & DROP & INTERAKSI BOSS
+# menentukan posisi awal papan permainan dan ukuran setiap kotak
     @staticmethod
     def _board_metrics():
         cell = 46
         return (LEBAR_PAPAN - cell * JUMLAH) // 2, 134, cell
-
+      
+# menentukan posisi dan ukuran area slot balok berdasarkan indeks slot
     @staticmethod
     def _tray_slot_rect(idx: int):
         tray_y = 514
         return pygame.Rect(idx * LEBAR_SLOT + 8, tray_y + 12, LEBAR_SLOT - 16, 138)
 
+# membuat objek balok dengan bentuk dan warna tertentu
     @staticmethod
     def _make_piece(cells=None, color_idx=None, bom=False):
         if bom:
@@ -2722,6 +2802,7 @@ class BoomSquareGUI:
             "bom": False,
         }
 
+# memunculkan permata secara acak pada papan permainan
     def _spawn_gems(self, count: int):
         empty_cells = [
             (r, c)
@@ -2735,14 +2816,17 @@ class BoomSquareGUI:
             self.gems.add(pos)
         return spawned
 
+# menampilkan pesan dari Boss selama durasi tertentu
     def _set_boss_pesan(self, teks: str, durasi_ms: int = 2000):
         self.pesan_boss = teks
         self.pesan_sampai = pygame.time.get_ticks() + durasi_ms
-
+      
+# mengaktifkan efek Eclipse Blindness
     def activate_blindness(self, turns=2, duration=8.0):
         self.blind_turns_left = max(self.blind_turns_left, turns)
         self.blind_timer = max(self.blind_timer, duration)
 
+# mengatur pergantian jenis serangan Bos
     def _trigger_boss_cycle_attack(self):
         if self.boss.next_attack_type == "BLIND":
             turns = 3 if self.boss.enraged else 2
@@ -2760,6 +2844,7 @@ class BoomSquareGUI:
                 self.shake_intensity = 7
             self.boss.next_attack_type = "BLIND"
 
+# memeriksa apakah balok dapat ditempatkan pada posisi tertentu
     def can_place_piece(self, piece, row: int, col: int) -> bool:
         if piece is None:
             return False
@@ -2773,6 +2858,7 @@ class BoomSquareGUI:
                 return False
         return True
 
+# Memeriksa apakah suatu balok masih dapat ditempatkan di salah satu bagian papan permainan
     def piece_fits_anywhere(self, piece) -> bool:
         if piece is None:
             return False
@@ -2784,9 +2870,11 @@ class BoomSquareGUI:
                     return True
         return False
 
+# Memeriksa seluruh balok yang tersedia pada tiga slot
     def has_any_valid_move(self) -> bool:
         return any(self.piece_fits_anywhere(p) for p in self.tray if p is not None)
 
+# mengisi kembali tiga slot dengan balok baru setelah seluruh balok sebelumnya digunakan
     def refill_tray(self):
         new_tray = [self._make_piece() for _ in range(3)]
         if not any(self.piece_fits_anywhere(p) for p in new_tray):
@@ -2796,6 +2884,7 @@ class BoomSquareGUI:
         self.tray = new_tray
         self.selected_slot = 0
 
+# menentukan posisi baris dan kolom tujuan ketika pemain sedang menyeret balok menggunakan mouse
     def _drag_target_grid(self, piece, mouse_pos):
         bx, by, cell = self._board_metrics()
         mx, my = mouse_pos
@@ -2812,6 +2901,7 @@ class BoomSquareGUI:
         row = int(round((top_left_y - by) / cell))
         return (row, col)
 
+# memperkirakan baris dan kolom yang akan penuh apabila balok ditempatkan pada posisi tertentu
     def _preview_clear_lines(self, piece, row: int, col: int):
         if piece.get("bom"):
             return set(), set()
@@ -2826,6 +2916,7 @@ class BoomSquareGUI:
         }
         return full_rows, full_cols
 
+# menghasilkan enam partikel pada posisi kotak yang dihapus
     def _spawn_clear_particles(self, r: int, c: int, col_rgb):
         bx, by, cell = self._board_metrics()
         cx_cell = bx + c * cell + cell / 2
@@ -2840,6 +2931,7 @@ class BoomSquareGUI:
                 "r": random.uniform(3, 6.5), "color": col_rgb,
             })
 
+# menghentikan beberapa efek serangan, mengatur animasi ledakan Boss, dan memutar efek suara boss_scream
     def _start_boss_defeat_sequence(self):
         self.boss_aura_queue = 0
         self.blind_turns_left = 0
@@ -2855,6 +2947,7 @@ class BoomSquareGUI:
         self.play_world.boss_defeated = False
         self.extra_sfx.play("boss_scream")
 
+# Penempatan balok dan perhitungan skor
     def place_dragged_piece(self, slot_idx: int, row: int, col: int):
         if self.boss_defeat_timer > 0:
             return False
@@ -3099,6 +3192,7 @@ class BoomSquareGUI:
 
         return True
 
+# Menghasilkan efek aura kosmik dan partikel ketika Boss menerima serangan
     def _emit_boss_damage_aura(self):
         self.play_world.trigger_cosmic_aura(shout_text="", sfx_key="boss_scream")
         for _ in range(10):
@@ -3115,6 +3209,7 @@ class BoomSquareGUI:
                 "color": random.choice([(180, 80, 255), (85, 210, 255), (255, 235, 255)]),
             })
 
+# memunculkan batu rintangan pada kotak kosong di papan permainan
     def _spawn_boss_obstacles(self, count: int) -> int:
         empty_cells = [
             (r, c) for r in range(JUMLAH) for c in range(JUMLAH)
@@ -3137,14 +3232,14 @@ class BoomSquareGUI:
                     "r": random.uniform(3, 6), "color": (160, 165, 190),
                 })
         return len(targets)
-
-    # ------------------------------------------------------------------------
-    # BUILD & SYNC UI
-    # ------------------------------------------------------------------------
-    def _build_ui(self):
-        th = THEMES[self.home_bg_theme]
+      
+# BUILD & SYNC UI
+# membuat seluruh tombol dan komponen antarmuka (UI) yang digunakan dalam game BoomSquare
+  def _build_ui(self):
+        th = THEMES[self.home_bg_theme] # Tombol menu utama
         cx = LEBAR_PAPAN // 2
 
+    # Tombol pemilihan level
         self.btn_play = UIButton((cx - 115, 268, 230, 54), "PLAY", bg=th["block"], fg=WHITE, icon="play", font_size=21)
         self.btn_setting = UIButton((cx - 115, 340, 230, 50), "SETTING", bg=th["block_2"], fg=WHITE, icon="settings", font_size=18)
         self.btn_exit = UIButton((cx - 115, 408, 230, 50), "EXIT", bg=(210, 75, 85), fg=WHITE, icon="exit", font_size=18)
@@ -3154,7 +3249,8 @@ class BoomSquareGUI:
             pygame.Rect(30 + (idx % LEVELS_PER_MAP) * 222, 104 + (idx // LEVELS_PER_MAP) * 106, 198, 72)
             for idx in range(TOTAL_LEVELS)
         ]
-
+    
+        # Tombol pause
         pth = THEMES[self._active_play_theme()]
         self.btn_pause = UIButton((LEBAR_PAPAN - 56, 8, 42, 36), "", bg=pth["block"], fg=WHITE, radius=12, icon="pause")
 
@@ -3196,6 +3292,7 @@ class BoomSquareGUI:
         self.btn_mg_primary = UIButton((105, 352, 270, 50), "LANJUT KE MAP BARU", bg=(75, 185, 115), fg=WHITE, radius=14, font_size=16)
         self.btn_mg_menu = UIButton((125, 418, 230, 44), "PILIH LEVEL", bg=(135, 135, 155), fg=WHITE, radius=14, font_size=16)
 
+# menyesuaikan warna tombol dengan tema yang sedang aktif
     def _sync_theme_buttons(self):
         th = THEMES[self.home_bg_theme]
         self.btn_play.bg = th["block"]
@@ -3210,10 +3307,12 @@ class BoomSquareGUI:
         self.btn_restart.bg = pth["block_2"]
         self.btn_to_levels.bg = pth["block"]
 
+# menampilkan pesan singkat atau notifikasi sementara di dalam permainan
     def show_toast(self, msg: str, duration: float = 2.8):
         self.toast_text = msg
         self.toast_timer = duration
 
+# mengganti background pada halaman utama
     def set_home_background(self, theme_name: str):
         if theme_name in self.unlocked_bgs:
             self.home_bg_theme = theme_name
@@ -3224,7 +3323,8 @@ class BoomSquareGUI:
         else:
             self.sound.wrong_answer()
             self.show_toast(f"Selesaikan map {theme_name} untuk membuka background ini!")
-
+          
+# memulai level dan mengatur ulang kondisi permainan
     def start_level(self, level: int):
         self.simpan_progres()  # catat skor dari permainan sebelumnya
         self.current_level = max(1, min(TOTAL_LEVELS, level))
@@ -3295,6 +3395,7 @@ class BoomSquareGUI:
         else:
             self.sound.background_music()
 
+# mengambil data kemajuan pemain dari file penyimpanan melalui modul data_manager
     def muat_progres(self):
         """Isi kemajuan pemain dari file save.json."""
         data = data_manager.muat_progres()
@@ -3304,6 +3405,7 @@ class BoomSquareGUI:
         terbuka = {m for m in data["unlocked_bgs"] if m in THEMES}
         self.unlocked_bgs = {DEFAULT_THEME} | terbuka
 
+# menyimpan perkembangan permainan pemain
     def simpan_progres(self):
         """Tulis kemajuan ke save.json dan skor tertinggi ke highscore.txt."""
         if getattr(self, "god_mode", False):
@@ -3319,6 +3421,7 @@ class BoomSquareGUI:
         except OSError:
             pass  # gagal menulis file tidak boleh menghentikan game
 
+# menentukan jumlah bintang yang diperoleh pemain setelah menyelesaikan level berdasarkan sisa langkah
     def calculate_level_stars(self) -> int:
         if self.moves_left >= 10:
             return 3
@@ -3326,6 +3429,7 @@ class BoomSquareGUI:
             return 2
         return 1
 
+# dijalankan ketika pemain berhasil menyelesaikan level
     def complete_current_level(self):
         self.dragging_slot = None
         self.blind_turns_left = 0
@@ -3362,6 +3466,7 @@ class BoomSquareGUI:
         self.overlay = "LEVEL_CLEAR"
         self.simpan_progres()
 
+# memilih mini game secara acak dari daftar mini game Boss
     def _pick_random_boss_minigame(self) -> dict:
         candidates = [
             cfg for cfg in BOSS_RANDOM_MINIGAME_POOL
@@ -3373,6 +3478,7 @@ class BoomSquareGUI:
         self.last_boss_mg_kind = chosen.get("kind")
         return chosen
 
+# memulai mini game acak ketika pemain menghadapi Boss
     def _launch_boss_random_blind_minigame(self):
         self.dragging_slot = None
         self.minigame_source = "boss"
@@ -3384,6 +3490,7 @@ class BoomSquareGUI:
         self.state = "MINIGAME"
         self.overlay = None
 
+# membuat objek mini game berdasarkan jenis yang telah ditentukan
     def _create_minigame(self, cfg: dict, blind_mode: bool = False):
         kind = cfg.get("kind", "matematika")
         self.last_minigame_kind = kind
@@ -3399,6 +3506,7 @@ class BoomSquareGUI:
             )
         return EmbeddedMinigameAdapter(kind, cfg.get("title", "Minigame"), self, blind_mode=blind_mode)
 
+# memulai mini game ketika pemain akan berpindah dari satu map ke map berikutnya
     def start_transition_minigame(self):
         pair = self.pending_transition or get_transition_pair(self.current_level)
         if not pair:
@@ -3412,6 +3520,7 @@ class BoomSquareGUI:
         self.state = "MINIGAME"
         self.overlay = None
 
+# mengatur hasil setelah mini game selesai, baik mini game pada pertarungan Boss maupun mini game perpindahan map
     def _finish_minigame(self):
         mg = self.active_minigame
         self.last_minigame_won = bool(mg.berhasil)
@@ -3468,9 +3577,8 @@ class BoomSquareGUI:
 
         self.overlay = "MINIGAME_RESULT"
 
-    # ------------------------------------------------------------------------
-    # EVENT HANDLING & RESPONSIVE CURSOR
-    # ------------------------------------------------------------------------
+# EVENT HANDLING & RESPONSIVE CURSOR
+# menentukan tombol mana saja yang aktif berdasarkan kondisi permainan saat ini
     def _active_buttons(self):
         if self.overlay == "DEV_MODE":
             return (
@@ -3503,6 +3611,7 @@ class BoomSquareGUI:
             return (self.btn_pause,)
         return ()
 
+# membaca dan memproses berbagai tindakan yang dilakukan melalui keyboard dan mouse
     def handle_events(self, dt):
         mouse_pos = self.to_logical(pygame.mouse.get_pos())
         self.drag_pos = mouse_pos
@@ -3634,6 +3743,7 @@ class BoomSquareGUI:
                     )
         self._set_cursor(any_hover)
 
+# mengatur interaksi pemain pada halaman utama
     def _handle_home_event(self, event, pos):
         if self.btn_play.handle_event(event, pos):
             self.sound.button_click()
@@ -3655,6 +3765,7 @@ class BoomSquareGUI:
                     return
             self.home_world.handle_click(pos)
 
+# mengatur interaksi pada halaman pemilihan level
     def _handle_level_select_event(self, event, pos):
         if self.btn_lvl_back.handle_event(event, pos):
             self.sound.button_click()
@@ -3676,6 +3787,7 @@ class BoomSquareGUI:
                             self.show_toast(f"Selesaikan Level {prev_lvl} terlebih dahulu!")
                     return
 
+# mengatur interaksi pemain ketika permainan utama sedang berlangsung
     def _handle_play_event(self, event, pos):
         if self.boss_defeat_timer > 0:
             return
@@ -3711,6 +3823,7 @@ class BoomSquareGUI:
                 else:
                     self.sound.wrong_answer()
 
+# mengatur seluruh tombol pada Developer Mode
     def _handle_dev_mode_event(self, event, pos):
         if self.btn_dev_unlock.handle_event(event, pos):
             self.sound.level_up()
@@ -3792,6 +3905,7 @@ class BoomSquareGUI:
             self.sound.button_click()
             self.overlay = None
 
+# mengatur interaksi pada halaman pengaturan suara
     def _handle_settings_event(self, event, pos):
         if self.slider_music.handle_event(event, pos):
             self.sound.set_music_volume(self.slider_music.value)
@@ -3806,6 +3920,7 @@ class BoomSquareGUI:
             self.sound.button_click()
             self.overlay = "PAUSE" if self.state == "PLAY" else None
 
+# mengatur tindakan pemain ketika permainan sedang dijeda
     def _handle_pause_event(self, event, pos):
         if self.btn_resume.handle_event(event, pos):
             self.sound.button_click()
@@ -3831,6 +3946,7 @@ class BoomSquareGUI:
             self.overlay = None
             self.state = "HOME"
 
+# mengatur interaksi setelah pemain berhasil menyelesaikan suatu level
     def _handle_level_clear_event(self, event, pos):
         if self.btn_clear_primary.handle_event(event, pos):
             self.sound.button_click()
@@ -3845,6 +3961,7 @@ class BoomSquareGUI:
             self.overlay = None
             self.state = "LEVEL_SELECT"
 
+# mengatur tindakan pemain ketika permainan berakhir karena kekalahan
     def _handle_game_over_event(self, event, pos):
         if self.btn_retry_lvl.handle_event(event, pos):
             self.sound.button_click()
@@ -3860,6 +3977,7 @@ class BoomSquareGUI:
             self.overlay = None
             self.state = "HOME"
 
+# mengatur tindakan pemain setelah menyelesaikan mini game
     def _handle_minigame_result_event(self, event, pos):
         if self.btn_mg_primary.handle_event(event, pos):
             self.sound.button_click()
@@ -3881,15 +3999,15 @@ class BoomSquareGUI:
             self.overlay = None
             self.state = "LEVEL_SELECT"
 
-    # ------------------------------------------------------------------------
-    # LAYOUT & RENDERING KE KANVAS LOGIKA
-    # ------------------------------------------------------------------------
+# LAYOUT & RENDERING KE KANVAS LOGIKA
+# menentukan posisi dan ukuran tombol pilihan background pada menu utama
     @staticmethod
     def _home_bg_pill_rect(idx):
         w, h, gap = 82, 34, 8
         start_x = (LEBAR_PAPAN - (len(THEME_ORDER) * w + (len(THEME_ORDER) - 1) * gap)) // 2
         return pygame.Rect(start_x + idx * (w + gap), 592, w, h)
 
+# menggambar halaman utama BoomSquare
     def draw_home(self):
         self.home_world.draw(self.canvas)
         th = THEMES[self.home_bg_theme]
@@ -3933,6 +4051,7 @@ class BoomSquareGUI:
         rekor = self.font_sm.render(f"Skor tertinggi: {self.highscore}", True, warna_rekor)
         self.canvas.blit(rekor, rekor.get_rect(center=(cx, 658)))
 
+# menampilkan halaman pemilihan level
     def draw_level_select(self):
         th = THEMES[self.home_bg_theme]
         self.canvas.fill(th["background"])
@@ -3996,7 +4115,7 @@ class BoomSquareGUI:
                     draw_rect_safe(self.canvas, (95, 95, 105), pygame.Rect(cx_i - 9, cy_i - 6, 18, 14), border_radius=3)
 
     @staticmethod
-    def _draw_star(surf, cx, cy, outer_r, inner_r, filled=True):
+    def _draw_star(surf, cx, cy, outer_r, inner_r, filled=True): # menggambar ikon bintang
         pts = []
         for i in range(10):
             ang = -math.pi / 2 + i * (math.pi / 5)
@@ -4007,7 +4126,7 @@ class BoomSquareGUI:
         pygame.draw.polygon(surf, fill_col, pts)
         pygame.draw.polygon(surf, edge_col, pts, 2)
 
-    def _draw_block_cell(self, surf, rect, color, alpha=255):
+    def _draw_block_cell(self, surf, rect, color, alpha=255): # menggambar satu kotak balok pada papan permainan
         if alpha < 255:
             s = pygame.Surface((rect.w, rect.h), pygame.SRCALPHA)
             draw_rect_safe(s, (*color, alpha), pygame.Rect(0, 0, rect.w, rect.h), border_radius=7)
@@ -4018,7 +4137,7 @@ class BoomSquareGUI:
             draw_rect_safe(surf, color, rect, border_radius=7)
             draw_rect_safe(surf, tint(color, 38), rect.inflate(-10, -10), border_radius=4)
 
-    def _draw_bomb_icon(self, surf, center, radius):
+    def _draw_bomb_icon(self, surf, center, radius): # menggambar ikon bom
         cx, cy = int(center[0]), int(center[1])
         pygame.draw.circle(surf, (35, 30, 42), (cx, cy + 2), radius)
         pygame.draw.circle(surf, (255, 110, 45), (cx, cy + 2), radius, 3)
@@ -4029,7 +4148,7 @@ class BoomSquareGUI:
         lbl = self.font_xs.render("BOM", True, (255, 235, 120))
         surf.blit(lbl, lbl.get_rect(center=(cx, cy + 2)))
 
-    def _draw_boss_hud(self):
+    def _draw_boss_hud(self): # Tampilan informasi Boss
         """Gambar HUD Boss di bagian atas agar tetap terbaca jelas bahkan saat Eclipse Blindness aktif."""
         th = THEMES[self._active_play_theme()]
         self.boss.gambar(self.canvas, 14, 10, 396, 28)
@@ -4042,7 +4161,7 @@ class BoomSquareGUI:
         stats_str = f"Langkah: {langkah_str}  •  Permata: {self.permata_terkumpul}  •  Skor: {self.level_score}"
         self.canvas.blit(self.font_xs.render(stats_str, True, WHITE), (22, 92))
 
-    def draw_blindness_overlay(self, mouse_pos):
+    def draw_blindness_overlay(self, mouse_pos): # menghasilkan efek kegelapan atau Eclipse Blindness ketika pemain menghadapi Boss
         """Render kegelapan Eclipse Blindness dengan lubang senter mengikuti kursor / balok yang di-drag."""
         if self.blind_alpha_mult <= 0.01 or self.overlay is not None or self.boss_defeat_timer > 0:
             return
@@ -4067,7 +4186,7 @@ class BoomSquareGUI:
         ring_col = (150, 40, 65) if self.boss.enraged else (75, 105, 145)
         pygame.draw.circle(self.canvas, ring_col, (int(cur_x + flicker_x), int(cur_y + flicker_y)), ring_r, width=1)
 
-    def draw_play(self):
+    def draw_play(self): # mengatur seluruh tampilan ketika pemain sedang bermain
         active_theme = self._active_play_theme()
         th = THEMES[active_theme]
         level_map = get_theme_for_level(self.current_level)
@@ -4241,7 +4360,7 @@ class BoomSquareGUI:
             self.canvas.blit(sh_pop, sh_pop.get_rect(center=(int(pop["x"]) + 2, int(pop["y"]) + 2)))
             self.canvas.blit(t_pop, t_pop.get_rect(center=(int(pop["x"]), int(pop["y"]))))
 
-    def draw_overlay(self):
+    def draw_overlay(self): # mengatur tampilan informasi dan menu tambahan sesuai kondisi permainan
         if not self.overlay:
             return
         dim = pygame.Surface((LEBAR_PAPAN, TINGGI_LAYAR), pygame.SRCALPHA)
@@ -4393,7 +4512,7 @@ class BoomSquareGUI:
             self.btn_mg_primary.draw(self.canvas)
             self.btn_mg_menu.draw(self.canvas)
 
-    def draw_toast_and_ripples(self):
+    def draw_toast_and_ripples(self): # menggambar dua efek visual
         for rp in self.click_ripples:
             alpha = int(max(0, min(255, (rp["life"] / 0.25) * 180)))
             r = int(rp["r"])
@@ -4409,7 +4528,7 @@ class BoomSquareGUI:
             draw_rect_safe(self.canvas, (255, 215, 100), box, width=2, border_radius=12)
             self.canvas.blit(t, t.get_rect(center=box.center))
 
-    def present(self):
+    def present(self): # menampilkan hasil gambar dari canvas ke jendela aplikasi
         if self.state == "MINIGAME":
             bg_fill = (30, 18, 48)
         else:
@@ -4435,7 +4554,7 @@ class BoomSquareGUI:
             self.window.blit(scaled, (ox + shake_x, oy + shake_y))
         pygame.display.flip()
 
-    def run(self):
+    def run(self): # pusat jalannya aplikasi BoomSquare
         while self.running:
             dt = min(0.05, self.clock.tick(FPS) / 1000.0)
             mouse_pos = self.to_logical(pygame.mouse.get_pos())
