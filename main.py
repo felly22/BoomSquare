@@ -796,7 +796,7 @@ class MiniGameMatematika: #membuat class yang mengatur seluruh mekanisme mini ga
         self.blind_mode = blind_mode
         self.cursor_pos = (lebar // 2, tinggi // 2)
         self.darkness_mask = self._build_blind_mask(lebar, tinggi, 42, 98) if blind_mode else None
-       self.font = pygame.font.SysFont("arial", 28) #menentukan jenis dan ukuran huruf yang digunakan dalam mini game
+        self.font = pygame.font.SysFont("arial", 28) #menentukan jenis dan ukuran huruf yang digunakan dalam mini game
         self.font_besar = pygame.font.SysFont("arial", 64)
         self.font_blind = make_font(13, True)
         self.mulai = pygame.time.get_ticks() #mengatur kondisi awal permainan dan membuat soal pertama
@@ -3235,7 +3235,7 @@ class BoomSquareGUI:
       
 # BUILD & SYNC UI
 # membuat seluruh tombol dan komponen antarmuka (UI) yang digunakan dalam game BoomSquare
-  def _build_ui(self):
+    def _build_ui(self):
         th = THEMES[self.home_bg_theme] # Tombol menu utama
         cx = LEBAR_PAPAN // 2
 
